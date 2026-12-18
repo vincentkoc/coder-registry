@@ -1,0 +1,35 @@
+name: AgentRinse integration test
+on:
+  push:
+    branches: [proof/agentrinse-coder-workspace-usage]
+permissions:
+  contents: read
+jobs:
+  module:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Terraform validation and scenario tests
+        working-directory: registry/vincentkoc/modules/agentrinse
+        run: |
+          terraform init -input=false
+          terraform validate
+          terraform test -no-color
+      - name: Install and audit as a non-root workspace user
+        run: bun test registry/vincentkoc/modules/agentrinse/main.test.ts
+      - name: Create a real Coder workspace and capture the CLI audit
+        if: always() && !cancelled()
+        run: bash .github/agentrinse-workspace-test.sh
+      - name: Retain the workspace screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace-screenshots
+          path: qualification-output/*.png
+          if-no-files-found: error
